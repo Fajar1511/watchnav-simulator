@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WatchNav Simulator — Timever TR2 Pro &amp; Redmi Watch 5 Active</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #0b0f17;
+      --foreground: #f3f4f6;
+      --card: #111827;
+      --border: #1f2937;
+      --muted-foreground: #9ca3af;
+      --primary: #10b981;
+      --primary-foreground: #052e16;
+      --code-foreground: #6ee7b7;
+      --link: #34d399;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6">
+  <div class="max-w-5xl mx-auto space-y-4">
+    <!-- Header -->
+    <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-lg font-semibold tracking-tight">WatchNav Simulator — Timever TR2 Pro &amp; Redmi Watch 5 Active</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          Pratinjau langsung integrasi <code class="text-[var(--code-foreground)]">GloryFitPro</code> (TR2 Pro bulat 1.43&quot; AMOLED, HUD 20 char) dan <code class="text-[var(--code-foreground)]">Mi Fitness</code> (Watch 5 Active, HUD 16 char).
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <button id="btnPlay" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 transition cursor-pointer">
+          Mulai Simulasi
+        </button>
+        <button id="btnPrev" class="px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:opacity-85 transition cursor-pointer">⏮ Step</button>
+        <button id="btnNext" class="px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:opacity-85 transition cursor-pointer">Step ⏭</button>
+        <button id="btnReset" class="px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:opacity-85 transition cursor-pointer">Reset</button>
+      </div>
+    </div>
+
+    <!-- Controls Strip -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-wrap items-center gap-x-5 gap-y-3 text-xs">
+      <label class="flex items-center gap-2 text-[var(--muted-foreground)]">
+        Model Jam
+        <select id="profileSelect" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+          <option value="tr2pro">Timever TR2 Pro (GloryFitPro)</option>
+          <option value="rw5a">Redmi Watch 5 Active (Mi Fitness)</option>
+        </select>
+      </label>
+
+      <label class="flex items-center gap-2 text-[var(--muted-foreground)]">
+        Format Panah
+        <select id="glyphSelect" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+          <option value="ascii">ASCII Aman (&lt;- -&gt; ^ U O)</option>
+          <option value="unicode">Panah Unicode (← → ↑ ★)</option>
+        </select>
+      </label>
+
+      <label class="flex items-center gap-2 text-[var(--muted-foreground)]">
+        Mode Layar
+        <select id="watchModeSelect" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+          <option value="notif">Notifikasi ANCS</option>
+          <option value="music">Layar Musik (Live HUD)</option>
+        </select>
+      </label>
+
+      <label class="flex items-center gap-2 text-[var(--muted-foreground)]">
+        Kecepatan
+        <input id="speedSlider" type="range" min="1" max="8" value="4" class="w-20 accent-[var(--primary)]" />
+        <span id="speedReadout" class="font-mono tabular-nums text-[var(--foreground)]">4x</span>
+      </label>
+
+      <div class="flex flex-wrap items-center gap-2 ml-auto">
+        <input id="routeFileInput" type="file" accept=".gpx,.geojson,.json" class="hidden" />
+        <button id="btnLoadRoute" class="px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
+          Muat GPX / GeoJSON
+        </button>
+        <button id="btnDemoRoute" class="px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+          Demo Monas
+        </button>
+        <button id="btnCopyPayload" class="px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
+          Salin Payload JSON
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Split Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+      <!-- Left: iPhone Map Canvas -->
+      <div class="md:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col gap-2 min-w-0">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span id="routeTitleLabel" class="font-semibold truncate">iPhone · Peta Rute (Demo Monas → Blok M)</span>
+          <span id="stageBadge" class="px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)] font-mono text-[var(--muted-foreground)] shrink-0">SIAP</span>
+        </div>
+
+        <div class="rounded-lg px-3 py-2 bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center gap-3">
+          <div id="bannerArrow" class="w-10 h-10 rounded-lg bg-black/20 text-white flex items-center justify-center font-mono font-bold text-base shrink-0">^</div>
+          <div class="min-w-0 flex-1">
+            <div id="bannerDist" class="font-bold text-base tabular-nums leading-tight">680 m</div>
+            <div id="bannerText" class="text-xs opacity-90 truncate">Mulai Jalan · Jl. Medan Merdeka Barat</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div id="bannerEta" class="font-mono font-semibold text-sm tabular-nums">--:--</div>
+            <div id="bannerRem" class="text-xs opacity-85 tabular-nums">8,5 km</div>
+          </div>
+        </div>
+
+        <div class="rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--background)]">
+          <canvas id="routeCanvas" class="w-full h-64 block"></canvas>
+        </div>
+
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span id="progressLabel">Progress: 0%</span>
+          <span id="stepCounter" class="font-mono tabular-nums">Step 1 / 7</span>
+        </div>
+        <input id="progressScrubber" type="range" min="0" max="1000" value="0" class="w-full accent-[var(--primary)]" />
+      </div>
+
+      <!-- Right: Watch Preview -->
+      <div class="md:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col items-center justify-between gap-3 min-w-0">
+        <div class="w-full flex items-center justify-between text-xs">
+          <span id="watchHeaderName" class="font-semibold">Timever TR2 Pro</span>
+          <span id="watchHeaderMeta" class="font-mono text-[var(--muted-foreground)]">1.43&quot; AMOLED · 20 char</span>
+        </div>
+
+        <div id="watchFrame" class="relative w-64 h-64 rounded-full border-[8px] border-neutral-700 bg-black text-neutral-100 p-5 flex flex-col justify-between shadow-lg transition-all duration-200">
+          <div class="absolute -right-[12px] top-[76px] w-[6px] h-9 rounded-r bg-neutral-600"></div>
+          <div id="secondBtn" class="absolute -right-[12px] top-[134px] w-[6px] h-7 rounded-r bg-orange-600"></div>
+
+          <div class="flex items-center justify-center gap-2 text-xs text-neutral-400">
+            <span id="watchClock" class="font-mono tabular-nums">14:20</span>
+            <span id="watchModeTag" class="px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-200 font-mono text-xs">NOTIF</span>
+          </div>
+
+          <div id="watchNotifScreen" class="flex-1 flex flex-col justify-center gap-1.5 px-1">
+            <div class="rounded-2xl bg-neutral-900 border border-neutral-800 p-2.5 space-y-1 text-center">
+              <div class="flex items-center justify-center gap-1.5 text-emerald-400 font-semibold text-xs">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+                WatchNav
+              </div>
+              <div id="watchNotifTitle" class="font-bold text-sm leading-snug text-white">^ 680 m | Mulai Jalan</div>
+              <div id="watchNotifBody" class="text-xs text-neutral-300 leading-snug">Jl. Medan Merdeka Barat</div>
+            </div>
+            <div id="vibeBadge" class="text-center text-xs text-emerald-400/90 font-mono h-4"></div>
+          </div>
+
+          <div id="watchMusicScreen" class="flex-1 flex-col justify-between py-1 px-1" style="display: none;">
+            <div class="text-center text-xs text-neutral-400">Musik · WatchNav</div>
+            <div class="text-center space-y-1">
+              <div id="watchMusicTitle" class="font-mono font-bold text-sm tracking-tight text-white bg-neutral-900 border border-neutral-800 rounded-lg py-2 px-1 overflow-hidden whitespace-nowrap">
+                ^ 680m Jl.Medan Merd
+              </div>
+              <div class="text-xs text-neutral-400">
+                <span id="musicLen" class="font-mono text-emerald-400">20</span> / <span id="musicMax">20</span> karakter
+              </div>
+            </div>
+            <div class="flex items-center justify-around pt-1">
+              <button id="watchBtnPrev" class="w-9 h-9 rounded-full bg-neutral-800 hover:bg-neutral-700 text-xs cursor-pointer">⏮</button>
+              <button id="watchBtnPlay" class="w-10 h-10 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs cursor-pointer">⏯</button>
+              <button id="watchBtnNext" class="w-9 h-9 rounded-full bg-neutral-800 hover:bg-neutral-700 text-xs cursor-pointer">⏭</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-center gap-2 text-xs text-neutral-500">
+            <span id="watchCompanionLabel">GloryFitPro</span>
+            <span>·</span>
+            <span class="font-mono">88%</span>
+          </div>
+        </div>
+
+        <p id="watchHintText" class="text-xs text-[var(--muted-foreground)] text-center leading-relaxed">
+          Di <strong class="text-[var(--foreground)]">GloryFitPro (iOS)</strong>, wajib aktifkan toggle <strong class="text-[var(--foreground)]">Lainnya / Other</strong> agar notifikasi WatchNav diteruskan ke Timever TR2 Pro.
+        </p>
+      </div>
+    </div>
+
+    <!-- Alert Log -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2">
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-semibold">Riwayat Notifikasi ke Jam</span>
+        <button id="btnClearLog" class="text-[var(--link)] hover:underline cursor-pointer">Bersihkan</button>
+      </div>
+      <div id="logList" class="space-y-1.5 text-xs max-h-40 overflow-y-auto">
+        <div class="text-[var(--muted-foreground)]">Tekan <strong>Mulai Simulasi</strong> atau geser slider progres untuk melihat notifikasi yang dikirim ke jam.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEMO_STEPS = [
+      { id: 0, maneuver: 'depart',      street: 'Jl. Medan Merdeka Barat', label: 'Mulai Jalan',    dist: 675,  lat: -6.175392, lon: 106.827153, endLat: -6.180650, endLon: 106.824110 },
+      { id: 1, maneuver: 'left',        street: 'Jl. M.H. Thamrin',       label: 'Belok Kiri',     dist: 700,  lat: -6.180650, lon: 106.824110, endLat: -6.186900, endLon: 106.823210 },
+      { id: 2, maneuver: 'straight',    street: 'Jl. M.H. Thamrin',       label: 'Lurus Terus',    dist: 900,  lat: -6.186900, lon: 106.823210, endLat: -6.194980, endLon: 106.823010 },
+      { id: 3, maneuver: 'roundabout',  street: 'Jl. Jend. Sudirman',     label: 'Bundaran',       dist: 1545, lat: -6.194980, lon: 106.823010, endLat: -6.208850, endLon: 106.822410 },
+      { id: 4, maneuver: 'slightRight', street: 'Jl. Jend. Sudirman',     label: 'Agak Kanan',     dist: 2310, lat: -6.208850, lon: 106.822410, endLat: -6.224920, endLon: 106.809120 },
+      { id: 5, maneuver: 'right',       street: 'Jl. Panglima Polim',     label: 'Belok Kanan',    dist: 2350, lat: -6.224920, lon: 106.809120, endLat: -6.244250, endLon: 106.800540 },
+      { id: 6, maneuver: 'arrive',      street: 'Blok M Plaza',           label: 'Tiba di Tujuan', dist: 0,    lat: -6.244250, lon: 106.800540, endLat: -6.244250, endLon: 106.800540 },
+    ];
+    const TOTAL_SECONDS = 1140;
+    const PRE_TURN = 150;
+    const TURN_NOW = 35;
+
+    const PROFILES = {
+      tr2pro: {
+        name: 'Timever TR2 Pro', meta: '1.43" AMOLED · 20 char', app: 'GloryFitPro', maxChars: 20, round: true,
+        hint: 'Di <strong class="text-[var(--foreground)]">GloryFitPro (iOS)</strong>, wajib aktifkan toggle <strong class="text-[var(--foreground)]">Lainnya / Other</strong> agar notifikasi WatchNav diteruskan ke Timever TR2 Pro.'
+      },
+      rw5a: {
+        name: 'Redmi Watch 5 Active', meta: 'M2351W1 · 16 char', app: 'Mi Fitness', maxChars: 16, round: false,
+        hint: 'Di <strong class="text-[var(--foreground)]">Mi Fitness</strong>, aktifkan Notifikasi Aplikasi untuk WatchNav dan pakai HUD 16 karakter.'
+      }
+    };
+
+    const GLYPHS = {
+      ascii:   { depart: '^', straight: '^', slightLeft: '<-', left: '<-', sharpLeft: '<-', slightRight: '->', right: '->', sharpRight: '->', uTurn: 'U', roundabout: 'O', arrive: 'FIN' },
+      unicode: { depart: '↑', straight: '↑', slightLeft: '←',  left: '←',  sharpLeft: '←',  slightRight: '→',  right: '→',  sharpRight: '→',  uTurn: 'U', roundabout: 'O', arrive: '★' }
+    };
+
+    let route = { name: 'Demo Monas → Blok M', steps: DEMO_STEPS, totalDist: DEMO_STEPS.reduce((s, x) => s + x.dist, 0), isDemo: true };
+    let state = { profile: 'tr2pro', traveled: 0, playing: false, timer: null, emitted: {}, logs: [], glyph: 'ascii', watchMode: 'notif', speed: 4, lastVibeTimer: null, latestPayload: null };
+    const $ = id => document.getElementById(id);
+
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+    function bearingDeg(lat1, lon1, lat2, lon2) {
+      const toRad = d => (d * Math.PI) / 180;
+      const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+      const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+      return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+    }
+    function classifyTurn(prevBearing, nextBearing) {
+      let diff = nextBearing - prevBearing;
+      if (diff > 180) diff -= 360;
+      if (diff < -180) diff += 360;
+      const abs = Math.abs(diff);
+      if (abs < 22) return { maneuver: 'straight', label: 'Lurus Terus' };
+      if (diff <= -22 && diff > -60) return { maneuver: 'slightLeft', label: 'Agak Kiri' };
+      if (diff >= 22 && diff < 60) return { maneuver: 'slightRight', label: 'Agak Kanan' };
+      if (diff <= -60) return { maneuver: 'left', label: 'Belok Kiri' };
+      return { maneuver: 'right', label: 'Belok Kanan' };
+    }
+
+    function coordsToSteps(coords, routeName) {
+      const clean = coords.filter(c => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]));
+      if (clean.length < 2) throw new Error('Rute minimal butuh 2 koordinat valid.');
+      const steps = [];
+      let prevBearing = null;
+      for (let i = 0; i < clean.length - 1; i++) {
+        const [lon1, lat1] = clean[i], [lon2, lat2] = clean[i + 1];
+        const dist = Math.max(5, Math.round(haversineMeters(lat1, lon1, lat2, lon2)));
+        const brg = bearingDeg(lat1, lon1, lat2, lon2);
+        let maneuver = 'depart', label = 'Mulai Rute';
+        if (i > 0 && prevBearing !== null) {
+          const turn = classifyTurn(prevBearing, brg);
+          maneuver = turn.maneuver;
+          label = turn.label;
+        }
+        prevBearing = brg;
+        steps.push({ id: i, maneuver, street: routeName, label, dist, lat: lat1, lon: lon1, endLat: lat2, endLon: lon2 });
+      }
+      const [lastLon, lastLat] = clean[clean.length - 1];
+      steps.push({ id: steps.length, maneuver: 'arrive', street: routeName, label: 'Tiba di Tujuan', dist: 0, lat: lastLat, lon: lastLon, endLat: lastLat, endLon: lastLon });
+      return steps;
+    }
+
+    function parseGPX(xmlText, fallbackName) {
+      const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+      if (doc.querySelector('parsererror')) throw new Error('Format GPX tidak valid.');
+      const name = (doc.querySelector('trk > name, rte > name, metadata > name')?.textContent || fallbackName).trim();
+      const pts = Array.from(doc.querySelectorAll('trkpt, rtept'));
+      const coords = pts.map(p => [Number(p.getAttribute('lon')), Number(p.getAttribute('lat'))]);
+      return { name, steps: coordsToSteps(coords, name) };
+    }
+
+    function extractGeoJsonLines(obj, out) {
+      if (!obj) return;
+      if (obj.type === 'FeatureCollection') (obj.features || []).forEach(f => extractGeoJsonLines(f, out));
+      else if (obj.type === 'Feature') extractGeoJsonLines(obj.geometry, out);
+      else if (obj.type === 'LineString' && Array.isArray(obj.coordinates)) out.push(obj.coordinates);
+      else if (obj.type === 'MultiLineString' && Array.isArray(obj.coordinates)) obj.coordinates.forEach(c => out.push(c));
+    }
+
+    function parseGeoJSON(jsonText, fallbackName) {
+      const data = JSON.parse(jsonText);
+      const name = (data?.properties?.name || data?.features?.[0]?.properties?.name || fallbackName).trim();
+      const lines = [];
+      extractGeoJsonLines(data, lines);
+      const coords = lines.flat();
+      return { name, steps: coordsToSteps(coords, name) };
+    }
+
+    function applyRoute(nextRoute) {
+      setPlaying(false);
+      route = { ...nextRoute, totalDist: nextRoute.steps.reduce((s, x) => s + x.dist, 0) };
+      state.traveled = 0;
+      state.emitted = {};
+      $('routeTitleLabel').textContent = `iPhone · Rute: ${route.name}`;
+      render(false);
+    }
+
+    function fmtDist(m) {
+      m = Math.max(0, m);
+      if (m < 1000) return `${m > 0 ? Math.max(10, Math.round(m / 10) * 10) : 0} m`;
+      const km = m / 1000;
+      return km < 10 ? `${km.toFixed(1).replace('.', ',')} km` : `${Math.round(km)} km`;
+    }
+    function fmtCompact(m) {
+      m = Math.max(0, m);
+      if (m < 1000) return `${m > 0 ? Math.max(10, Math.round(m / 10) * 10) : 0}m`;
+      return `${(m / 1000).toFixed(1)}km`;
+    }
+    function cleanStreet(s) { return s.replace(/Jalan /gi, 'Jl.').replace(/Jl\. /g, 'Jl.').replace(/Jenderal /gi, 'Jend.').trim(); }
+    function buildMusicLine(maneuver, dist, street) {
+      const limit = PROFILES[state.profile].maxChars;
+      if (maneuver === 'arrive') return 'TIBA DI TUJUAN'.slice(0, limit);
+      const line = `${GLYPHS[state.glyph][maneuver]} ${fmtCompact(dist)} ${cleanStreet(street)}`;
+      return line.slice(0, limit);
+    }
+    function fmtClock(date) { return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`; }
+
+    function computeNav(traveled) {
+      const steps = route.steps, totalDist = Math.max(1, route.totalDist);
+      let acc = 0;
+      for (let i = 0; i < steps.length; i++) {
+        const st = steps[i];
+        if (i === steps.length - 1 || traveled < acc + st.dist) {
+          const isArrived = i === steps.length - 1;
+          const into = Math.max(0, traveled - acc);
+          const f = st.dist > 0 ? Math.min(1, into / st.dist) : 1;
+          const lat = st.lat + (st.endLat - st.lat) * f;
+          const lon = st.lon + (st.endLon - st.lon) * f;
+          const distToTurn = isArrived ? 0 : Math.max(0, st.dist - into);
+          const remaining = Math.max(0, route.totalDist - traveled);
+          const eta = new Date(Date.now() + (remaining / (totalDist / TOTAL_SECONDS)) * 1000);
+          return { index: i, step: st, next: i + 1 < steps.length ? steps[i + 1] : null, distToTurn, remaining, eta, isArrived, lat, lon };
+        }
+        acc += st.dist;
+      }
+    }
+
+    function escapeHtml(str) { return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    function applyProfileVisuals() {
+      const p = PROFILES[state.profile];
+      $('watchHeaderName').textContent = p.name;
+      $('watchHeaderMeta').textContent = p.meta;
+      $('watchCompanionLabel').textContent = p.app;
+      $('watchHintText').innerHTML = p.hint;
+      $('musicMax').textContent = p.maxChars;
+      const frame = $('watchFrame');
+      if (p.round) {
+        frame.className = 'relative w-64 h-64 rounded-full border-[8px] border-neutral-700 bg-black text-neutral-100 p-5 flex flex-col justify-between shadow-lg transition-all duration-200';
+        $('secondBtn').classList.remove('hidden');
+      } else {
+        frame.className = 'relative w-56 h-[272px] rounded-[36px] border-[6px] border-neutral-700 bg-black text-neutral-100 p-3 flex flex-col justify-between shadow-lg transition-all duration-200';
+        $('secondBtn').classList.add('hidden');
+      }
+    }
+
+    function triggerVibe() {
+      const frame = $('watchFrame');
+      const badge = $('vibeBadge');
+      badge.textContent = '(( BERGETAR ))';
+      frame.style.transform = 'translateX(3px)';
+      setTimeout(() => frame.style.transform = 'translateX(-3px)', 55);
+      setTimeout(() => frame.style.transform = 'translateX(0)', 110);
+      clearTimeout(state.lastVibeTimer);
+      state.lastVibeTimer = setTimeout(() => badge.textContent = '', 1400);
+    }
+
+    function renderLogs() {
+      const box = $('logList');
+      if (!state.logs.length) {
+        box.innerHTML = `<div class="text-[var(--muted-foreground)]">Tekan <strong>Mulai Simulasi</strong> atau geser slider progres.</div>`;
+        return;
+      }
+      box.innerHTML = state.logs.map(l => `
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-semibold text-[var(--foreground)]">${escapeHtml(l.title)}</div>
+            <div class="text-[var(--muted-foreground)]">${escapeHtml(l.body)}</div>
+          </div>
+          <div class="text-right shrink-0 font-mono text-[var(--muted-foreground)]">
+            <div>${l.time}</div>
+            <div class="text-[var(--primary)]">${escapeHtml(l.stage.toUpperCase())}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function render(allowEmit = true) {
+      applyProfileVisuals();
+      const nav = computeNav(state.traveled);
+      const target = nav.next || nav.step;
+      const stage = nav.isArrived ? 'arrived' : nav.distToTurn <= TURN_NOW ? 'turnNow' : nav.distToTurn <= PRE_TURN ? 'preTurn' : 'stepStart';
+      const arrow = GLYPHS[state.glyph][target.maneuver];
+      const title = stage === 'arrived' ? `${GLYPHS[state.glyph].arrive} Tiba di Tujuan` : stage === 'turnNow' ? `${arrow} SEKARANG: ${target.label}` : `${arrow} ${fmtDist(nav.distToTurn)} | ${target.label}`;
+      const body = stage === 'arrived' ? target.street : `${target.street} · Tiba ${fmtClock(nav.eta)}`;
+      const musicLine = buildMusicLine(target.maneuver, nav.distToTurn, target.street);
+      const profile = PROFILES[state.profile];
+
+      state.latestPayload = {
+        routeName: route.name,
+        profile: state.profile,
+        companionApp: profile.app,
+        maxChars: profile.maxChars,
+        stage,
+        ancsNotification: { title, body },
+        mediaHud: { line: musicLine, length: musicLine.length },
+        remainingMeters: Math.round(nav.remaining),
+        distanceToTurnMeters: Math.round(nav.distToTurn)
+      };
+
+      $('watchClock').textContent = fmtClock(new Date());
+      $('bannerArrow').textContent = arrow;
+      $('bannerDist').textContent = nav.isArrived ? 'Selesai' : fmtDist(nav.distToTurn);
+      $('bannerText').textContent = `${target.label} · ${target.street}`;
+      $('bannerEta').textContent = fmtClock(nav.eta);
+      $('bannerRem').textContent = fmtDist(nav.remaining);
+      $('stageBadge').textContent = stage.toUpperCase();
+      $('stepCounter').textContent = `Step ${nav.index + 1} / ${route.steps.length}`;
+      const pct = route.totalDist > 0 ? Math.round((state.traveled / route.totalDist) * 100) : 0;
+      $('progressLabel').textContent = `Progress: ${pct}% (${fmtDist(state.traveled)} / ${fmtDist(route.totalDist)})`;
+      $('progressScrubber').value = route.totalDist > 0 ? Math.round((state.traveled / route.totalDist) * 1000) : 0;
+
+      $('watchNotifTitle').textContent = title;
+      $('watchNotifBody').textContent = body;
+      $('watchMusicTitle').textContent = musicLine;
+      $('musicLen').textContent = musicLine.length;
+
+      const isMusic = state.watchMode === 'music';
+      $('watchNotifScreen').style.display = isMusic ? 'none' : 'flex';
+      $('watchMusicScreen').style.display = isMusic ? 'flex' : 'none';
+      $('watchModeTag').textContent = isMusic ? 'MUSIK' : 'NOTIF';
+
+      if (allowEmit) {
+        const key = `${nav.index}:${stage}`;
+        if (!state.emitted[key]) {
+          state.emitted[key] = true;
+          state.logs.unshift({ time: fmtClock(new Date()), stage, title, body });
+          if (state.logs.length > 20) state.logs.pop();
+          renderLogs();
+          triggerVibe();
+        }
+      }
+      drawMap(nav);
+    }
+
+    function drawMap(nav) {
+      const steps = route.steps;
+      const canvas = $('routeCanvas');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const cs = getComputedStyle(document.documentElement);
+      const bg = cs.getPropertyValue('--background').trim() || '#0b0f17';
+      const border = cs.getPropertyValue('--border').trim() || '#1f2937';
+      const primary = cs.getPropertyValue('--primary').trim() || '#10b981';
+      const fg = cs.getPropertyValue('--foreground').trim() || '#f3f4f6';
+      const muted = cs.getPropertyValue('--muted-foreground').trim() || '#9ca3af';
+
+      const W = rect.width, H = rect.height;
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = border; ctx.globalAlpha = 0.35; ctx.lineWidth = 1;
+      for (let x = 28; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 24; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+
+      const lats = steps.map(s => s.lat), lons = steps.map(s => s.lon);
+      const minLat = Math.min(...lats) - 0.008, maxLat = Math.max(...lats) + 0.008;
+      const minLon = Math.min(...lons) - 0.012, maxLon = Math.max(...lons) + 0.012;
+      const pad = 28;
+      const toXY = (lat, lon) => [
+        pad + ((lon - minLon) / Math.max(1e-6, maxLon - minLon)) * (W - pad * 2),
+        pad + ((maxLat - lat) / Math.max(1e-6, maxLat - minLat)) * (H - pad * 2)
+      ];
+
+      ctx.strokeStyle = muted; ctx.globalAlpha = 0.35; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      steps.forEach((s, i) => { const [x, y] = toXY(s.lat, s.lon); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.stroke();
+
+      ctx.globalAlpha = 1; ctx.strokeStyle = primary; ctx.lineWidth = 6;
+      ctx.beginPath();
+      const [ux, uy] = toXY(nav.lat, nav.lon);
+      ctx.moveTo(ux, uy);
+      for (let i = nav.index + 1; i < steps.length; i++) { const [x, y] = toXY(steps[i].lat, steps[i].lon); ctx.lineTo(x, y); }
+      ctx.stroke();
+
+      ctx.font = '12px sans-serif';
+      steps.forEach((s, i) => {
+        const [x, y] = toXY(s.lat, s.lon);
+        ctx.fillStyle = i === steps.length - 1 ? '#ef4444' : fg;
+        ctx.beginPath(); ctx.arc(x, y, i === steps.length - 1 ? 6 : 3.5, 0, Math.PI * 2); ctx.fill();
+      });
+
+      const markers = route.isDemo
+        ? [[0, 'Monas'], [3, 'Bundaran HI'], [steps.length - 1, 'Blok M']]
+        : [[0, 'Start'], [Math.floor((steps.length - 1) / 2), 'Mid'], [steps.length - 1, 'Finish']];
+      markers.forEach(([idx, text]) => {
+        if (!steps[idx]) return;
+        const [x, y] = toXY(steps[idx].lat, steps[idx].lon);
+        ctx.fillStyle = fg; ctx.fillText(text, x + 10, y + 4);
+      });
+
+      ctx.fillStyle = primary; ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(ux, uy, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ux, uy, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = primary; ctx.beginPath(); ctx.arc(ux, uy, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    function setPlaying(play) {
+      state.playing = play;
+      $('btnPlay').textContent = play ? 'Jeda' : 'Mulai Simulasi';
+      clearInterval(state.timer);
+      if (play) {
+        if (state.traveled >= route.totalDist) { state.traveled = 0; state.emitted = {}; }
+        state.timer = setInterval(() => {
+          state.traveled = Math.min(route.totalDist, state.traveled + 28 * state.speed);
+          render(true);
+          if (state.traveled >= route.totalDist) setPlaying(false);
+        }, 350);
+      }
+    }
+    function jumpStep(delta) {
+      const nav = computeNav(state.traveled);
+      const t = Math.max(0, Math.min(route.steps.length - 1, nav.index + delta));
+      let d = 0; for (let i = 0; i < t; i++) d += route.steps[i].dist;
+      state.traveled = d; render(true);
+    }
+
+    $('btnPlay').onclick = $('watchBtnPlay').onclick = () => setPlaying(!state.playing);
+    $('btnPrev').onclick = $('watchBtnPrev').onclick = () => jumpStep(-1);
+    $('btnNext').onclick = $('watchBtnNext').onclick = () => jumpStep(1);
+    $('btnReset').onclick = () => { setPlaying(false); state.traveled = 0; state.emitted = {}; state.logs = []; renderLogs(); render(false); };
+    $('btnClearLog').onclick = () => { state.logs = []; renderLogs(); };
+    $('profileSelect').onchange = e => { state.profile = e.target.value; render(false); };
+    $('glyphSelect').onchange = e => { state.glyph = e.target.value; render(false); };
+    $('watchModeSelect').onchange = e => { state.watchMode = e.target.value; render(false); };
+    $('speedSlider').oninput = e => { state.speed = Number(e.target.value); $('speedReadout').textContent = `${state.speed}x`; };
+    $('progressScrubber').oninput = e => {
+      setPlaying(false);
+      const nextTraveled = (Number(e.target.value) / 1000) * route.totalDist;
+      if (nextTraveled < state.traveled) state.emitted = {};
+      state.traveled = nextTraveled;
+      render(true);
+    };
+    $('btnLoadRoute').onclick = () => $('routeFileInput').click();
+    $('routeFileInput').onchange = async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const baseName = file.name.replace(/\.(gpx|geojson|json)$/i, '');
+        const parsed = /\.gpx$/i.test(file.name) ? parseGPX(text, baseName) : parseGeoJSON(text, baseName);
+        applyRoute({ name: parsed.name, steps: parsed.steps, isDemo: false });
+      } catch (err) {
+        alert(`Gagal memuat rute: ${err.message}`);
+      } finally {
+        e.target.value = '';
+      }
+    };
+    $('btnDemoRoute').onclick = () => applyRoute({ name: 'Demo Monas → Blok M', steps: DEMO_STEPS, isDemo: true });
+    $('btnCopyPayload').onclick = async () => {
+      if (!state.latestPayload) return;
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(state.latestPayload, null, 2));
+        $('btnCopyPayload').textContent = 'Tersalin!';
+        setTimeout(() => $('btnCopyPayload').textContent = 'Salin Payload JSON', 1200);
+      } catch (_) {}
+    };
+    window.addEventListener('resize', () => render(false));
+    window.addEventListener('themechange', () => render(false));
+
+    render(false);
+  </script>
+</body>
+</html>
